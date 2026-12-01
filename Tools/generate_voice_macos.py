@@ -15,6 +15,9 @@ Uso:
     python3 Tools/generate_voice_macos.py --only find_cubo,find_cilindro
 
 Voci italiane disponibili: `say -v '?' | grep it_IT`
+
+Le battute del Level 4 (chiavi che iniziano per `level4_` e `menu_start_level4`) sono in
+INGLESE: vengono lette con --voice-en (default Samantha). Voci inglesi: `say -v '?' | grep en_`
 """
 
 import argparse
@@ -29,6 +32,8 @@ REPO = os.path.dirname(HERE)
 LINES_FILE = os.path.join(REPO, "Assets", "Resources", "Voice", "voice_lines.json")  # unica fonte dei testi (usata anche dai sottotitoli in gioco)
 OUT_DIR = os.path.join(REPO, "Assets", "Resources", "Voice")
 DEFAULT_VOICE = "Alice"  # voce italiana chiara di macOS
+DEFAULT_VOICE_EN = "Samantha"  # voce inglese (Level 4)
+EN_PREFIXES = ("level4_", "menu_start_level4")  # chiavi lette in inglese
 
 
 def check_tool(name):
@@ -55,6 +60,7 @@ def synth(text, voice, out_mp3):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", default=DEFAULT_VOICE)
+    ap.add_argument("--voice-en", default=DEFAULT_VOICE_EN, help="voce per le battute inglesi (Level 4)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--only", default="")
     args = ap.parse_args()
@@ -72,7 +78,7 @@ def main():
         lines = {k: v for k, v in lines.items() if k in only}
 
     os.makedirs(OUT_DIR, exist_ok=True)
-    print(f"Voce macOS: {args.voice}  |  Tracce: {len(lines)}")
+    print(f"Voce macOS: {args.voice} (inglese: {args.voice_en})  |  Tracce: {len(lines)}")
 
     done = 0
     for key, text in lines.items():
@@ -80,7 +86,8 @@ def main():
         if os.path.exists(out) and not args.force:
             print(f"  = {key} (gia' presente, salto; usa --force per rigenerare)")
             continue
-        synth(text, args.voice, out)
+        voice = args.voice_en if key.startswith(EN_PREFIXES) else args.voice
+        synth(text, voice, out)
         done += 1
         print(f"  + {key}  ->  {os.path.relpath(out, REPO)}  ({os.path.getsize(out)} byte)")
 

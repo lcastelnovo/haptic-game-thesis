@@ -25,10 +25,12 @@ Niente CI, niente Makefile. Aprire da Unity Hub.
 - Scene template: `Assets/Scenes/SampleScene.unity`, `Assets/Scenes/ViveTrackerScene.unity`
   (la `old.unity` è vecchia, da non toccare salvo recupero asset)
 - Scene di gioco (Scene List, in ordine): `MainMenu.unity` → `Level1_ShapeRecognition.unity`
-  → `Labyrinth.unity` (Level 2) → `Level3_Memory.unity` (Level 3, tasto 3 nel menu).
+  → `Labyrinth.unity` (Level 2) → `Level3_Memory.unity` (Level 3, tasto 3 nel menu)
+  → `Level4_Segment.unity` (Level 4, tasto 4: il segmento, vedi `SegmentManager`).
   Ognuna si cabla con il suo tool editor (menu `HapticResearch/...`, anche headless con
   `-executeMethod`): `MenuSceneSetupTool`, `Level1SetupTool`, `LabyrinthSetupTool`,
-  `MemorySceneBuilder` / `MemorySetupTool`. Il cablaggio comune a colazione e memory sta
+  `MemorySceneBuilder` / `MemorySetupTool`, `Level4SetupTool` (crea anche la scena, copiandola
+  da `ViveTrackerScene`). Il cablaggio comune a colazione, memory e segmento sta
   in `LevelSceneWiring`. `Level3_Breakfast.unity` (la colazione) **resta nella Scene List
   ma e' scollegata dal menu**: si apre e si prova in editor, in gioco non si raggiunge
   (per rimetterla fra le opzioni vedi `ConfigureLevels` in `MenuSceneSetupTool`).
@@ -38,7 +40,14 @@ Niente CI, niente Makefile. Aprire da Unity Hub.
 - Runtime aptico richiede WEART Middleware avviato + TouchDIVER Pro connesso. Senza
   middleware il gioco gira ma forza/temperatura/texture non escono
 - Runtime VR richiede SteamVR avviato (per OpenVR) oppure Quest Link / OpenXR runtime
-- `com.unity.test-framework` v1.6.0 è installato ma non ci sono ancora test
+- `com.unity.test-framework` v1.6.0: test EditMode in `Assets/Tests/EditMode` (matematica del
+  segmento, assembly `HapticResearch.Geometry`). Window → General → Test Runner
+- Prova automatica del Level 4 in Play Mode (menu → livelli → partita completa in demo, senza
+  guanti ne' persone), da riga di comando; l'esito sta nelle righe `[SMOKE]` del log, exit code 0 = ok:
+  `Unity -batchmode -nographics -projectPath . -executeMethod HapticResearch.EditorTools.Level4SmokeTool.Run -level4Smoke -logFile smoke.log`
+  (codice in `Assets/Scripts/Debug/Level4SmokeTest.cs`, attivo solo nell'Editor). Il batchmode
+  richiede licenza Unity valida (login da Unity Hub) e il pacchetto WEART raggiungibile dal
+  percorso del manifest
 
 ## Setup SteamVR senza HMD (prima volta su una macchina nuova)
 
@@ -201,6 +210,21 @@ Apprendimento braille a 3 livelli:
   tiene 5 s per confermare; 4 forme in ordine casuale
 - `LabyrinthManager` - Level 2: vedi la sezione **Labirinto** più sotto
 - `ExplorationManager` - Level 3: vedi la sezione **Colazione** più sotto
+- `SegmentManager` - Level 4 (segmento, geometria dinamica per IN-TOUCH): striscia piatta con
+  due estremi fissi A/B e un punto mobile P che la divide in due parti. Ogni parte ha la sua
+  texture; una tacca sonora ogni `tickSpacing` (grave a sinistra di P, acuta a destra, contandole
+  si confrontano le lunghezze); estremi e P hanno ciascuno il proprio suono. P si afferra con i
+  percorsi di sempre (click del mouse, tasto G della demo, guanti) ma viene mosso dal manager
+  PROIETTANDO la mano sull'asse A-B (`SegmentPoint` e' una IGrabbable vuota; per demo e guanti
+  porta anche una `RecognizableShape`, l'unico tipo che quei percorsi sanno cercare). Compiti a
+  round (`SegmentRound`: confronto delle parti, punto medio, rapporto 1:2); si risponde TENENDO
+  FERMO `holdSeconds` (P, o il dito sulla parte piu' lunga), con tono che sale; nel confronto
+  serve aver toccato entrambe le parti e dopo un errore si riesplora. In demo conta solo la mano
+  attiva. Parametri sonori per partecipante in `SegmentFeedbackProfile` (ScriptableObject in
+  `Assets/Settings/Level4/`). Texture/rigidezze del tatto sono un punto di partenza da tarare
+  sul TouchDIVER (costanti in `Level4SetupTool`). Invio passa dalla calibrazione (`RequestStart`).
+  Tasto **K**: l'operatore salta il round (e' un altro K rispetto alla taratura termica del
+  Level 2: vive solo nella scena del Level 4). Battute `level4_*` in INGLESE (vedi sotto)
 - `FingerProbeSource` / `WallContactTracker` / `ProximityBeacon`: pezzi estratti dal
   labirinto ma riusabili da qualunque livello. Punte = `WeArtHapticObject` con
   `ActuationPointFlags.Index`, filtrate su `HandDemoModeController.DemoActive`: demo ON →
@@ -387,13 +411,18 @@ coppie **coperte**, misura la memoria. I `mismatch` nel log portano `partnerSeen
   sia gli script `Tools/generate_voice*.py` (per generare gli mp3) sia i sottotitoli.
   Per aggiungere una battuta: nuova chiave nel JSON, poi
   `python3 Tools/generate_voice_macos.py --only <chiave>` (voce macOS Alice) o
-  `generate_voice.py` (ElevenLabs). Chiavi Level 2: `level2_*`, `menu_back`
+  `generate_voice.py` (ElevenLabs). Chiavi Level 2: `level2_*`, `menu_back`. Chiavi Level 4:
+  `level4_*` e `menu_start_level4`, in inglese: lo script macOS le legge con `--voice-en`
+  (default Samantha). `generate_voice.py` non fa questa distinzione: va guardato prima di usarlo
+  sul Level 4
 - Suoni non verbali del labirinto in `Assets/Audio/Level2/`, generati da
   `python3 Tools/generate_sfx.py` (`--force` rigenera, `--only <nomi>` fa i singoli):
   colpetto muro, beep del faro, campanella, tono della sosta, colpetto di lettura
   pronta, esiti su/giù della condizione audio, vicolo cieco, loop fuori percorso.
   **Non farli a mano**: la ricetta ffmpeg sta nello script. I clip che ciclano davvero
   sono WAV, non mp3: l'mp3 ha il padding dell'encoder e farebbe un clic a ogni giro
+- Suoni del segmento in `Assets/Audio/Level4/` (WAV, `Tools/generate_level4_sounds.sh`).
+  Corretto, sbagliato e completato riusano i suoni di Level 1 e 2: stessi segnali in ogni livello
 - `VoiceSubtitles` (`Assets/Scripts/UI/`): sottotitoli per l'operatore: riga GIOCATORE
   (frase riconosciuta dal microfono, confidenza, esito) e riga NARRATORE (testo della
   battuta in corso). Le due etichette si cambiano dall'Inspector. Si auto-installa in ogni scena, toggle **F2**. Posizione per scena
@@ -475,11 +504,11 @@ da container, niente collider/rigidbody sul parent.
 | F3 | Mostra / nasconde HUD operatore |
 | Space | Calibrazione completa (guanto + Vive Tracker), palmo appoggiato al tavolo |
 | Invio / R | Avvia (o riavvia) livello, preceduto dalla calibrazione / ripeti annuncio |
-| N | Livello successivo (Level 1 e Level 2) o torna al menu (Level 3), solo a livello completato |
+| N | Livello successivo (Level 1 e Level 2) o torna al menu (Level 3 e Level 4), solo a livello completato |
 | G | Gira la tessera sotto il dito (memory tattile) |
 | Fine | Chiude il livello 3 (memory; anche la colazione, se riattivata) |
 | M | Muta / riattiva il microfono |
-| K | Avvia la taratura termica (Level 2), Esc la interrompe |
+| K | Avvia la taratura termica (Level 2), Esc la interrompe; nel Level 4 salta il round (operatore) |
 | C / F | Risposta "caldo" / "freddo" in taratura, se il microfono non c'è |
 
 In VR la mappatura passa al controller / tracking nativo, la sorgente attiva è gestita
