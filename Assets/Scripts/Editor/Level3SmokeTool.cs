@@ -12,6 +12,13 @@ namespace HapticResearch.EditorTools
     {
         private const string MenuScenePath = "Assets/Scenes/MainMenu.unity";
 
+        // Apre il Level 3 gia' in Play Mode (per vederlo e provarlo a mano con la modalita' demo).
+        public static void PlayLevel3()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Level3_Segment.unity", OpenSceneMode.Single);
+            EditorApplication.isPlaying = true;
+        }
+
         public static void Run()
         {
             EditorSceneManager.OpenScene(MenuScenePath, OpenSceneMode.Single);
