@@ -11,7 +11,7 @@ using HapticResearch.Menu;
 namespace HapticResearch.EditorTools
 {
     // Genera la scena del MENU PRINCIPALE (Assets/Scenes/MainMenu.unity) e sistema la
-    // Scene List della build nell'ordine: MainMenu -> Level1 -> Labyrinth.
+    // Scene List della build nell'ordine: MainMenu -> Level1 -> Labyrinth -> Level3 (se esiste).
     //
     // Il menu e' una scena MINIMALE (camera + luce + controller): niente rig WEART/mani,
     // cosi' la calibrazione del TouchDIVER parte una sola volta, entrando nel livello.
@@ -26,6 +26,7 @@ namespace HapticResearch.EditorTools
         private const string MenuScenePath = "Assets/Scenes/MainMenu.unity";
         private const string Level1ScenePath = "Assets/Scenes/Level1_ShapeRecognition.unity";
         private const string LabyrinthScenePath = "Assets/Scenes/Labyrinth.unity";
+        private const string Level3ScenePath = "Assets/Scenes/Level3_Segment.unity";
 
         public static void ConfigureHeadless() => Configure();
 
@@ -52,12 +53,14 @@ namespace HapticResearch.EditorTools
                 controller = CreateController();
             }
 
+            EnsureLevel3Entry(controller);
             BuildUi(controller);
 
             EditorSceneManager.SaveScene(scene, MenuScenePath);
             AssetDatabase.SaveAssets();
             UpdateBuildSceneList();
-            Debug.Log("[MenuSetup] Fatto: scena menu (UI + voce) pronta e Scene List = MainMenu, Level1, Labyrinth.");
+            Debug.Log("[MenuSetup] Fatto: scena menu (UI + voce) pronta e Scene List = MainMenu, Level1, Labyrinth" +
+                      (System.IO.File.Exists(Level3ScenePath) ? ", Level3." : " (Level3 non ancora creato)."));
         }
 
         private static MainMenuSceneController CreateController()
@@ -69,15 +72,35 @@ namespace HapticResearch.EditorTools
             // Config livelli via SerializedObject (= compilare l'Inspector a mano).
             var so = new SerializedObject(controller);
             var levels = so.FindProperty("levels");
-            levels.arraySize = 2;
+            levels.arraySize = 3;
 
             SetLevel(levels.GetArrayElementAtIndex(0), "level1", "Level1_ShapeRecognition", KeyCode.Alpha1,
                 new[] { "uno", "livello uno", "forme", "riconoscimento forme", "riconoscimento delle forme" });
             SetLevel(levels.GetArrayElementAtIndex(1), "level2", "Labyrinth", KeyCode.Alpha2,
                 new[] { "due", "livello due", "labirinto" });
+            SetLevel(levels.GetArrayElementAtIndex(2), "level3", "Level3_Segment", KeyCode.Alpha3,
+                new[] { "tre", "livello tre", "segmento" });
 
             so.ApplyModifiedProperties();
             return controller;
+        }
+
+        // Il menu gia' salvato ha solo i primi due livelli: aggiunge il terzo (segmento) se manca,
+        // senza toccare le voci esistenti (frasi e tasti ritoccati a mano restano).
+        private static void EnsureLevel3Entry(MainMenuSceneController controller)
+        {
+            var so = new SerializedObject(controller);
+            var levels = so.FindProperty("levels");
+            for (int i = 0; i < levels.arraySize; i++)
+                if (levels.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == "level3")
+                    return;
+
+            int idx = levels.arraySize;
+            levels.arraySize = idx + 1;
+            SetLevel(levels.GetArrayElementAtIndex(idx), "level3", "Level3_Segment", KeyCode.Alpha3,
+                new[] { "tre", "livello tre", "segmento" });
+            so.ApplyModifiedProperties();
+            Debug.Log("[MenuSetup] Aggiunto il livello 3 (segmento) al menu.");
         }
 
         // --- UI operatore ---------------------------------------------------------------
@@ -129,18 +152,19 @@ namespace HapticResearch.EditorTools
                 new Color(1f, 1f, 1f, 0.85f), -420f, new Vector2(1400f, 50f));
 
             // Bottoni livello: stessa azione di voce e tasti (SelectLevelByIndex).
-            AddLevelButton(canvasGo.transform, controller, 0, "1. Riconoscimento delle forme", -540f);
-            AddLevelButton(canvasGo.transform, controller, 1, "2. Labirinto", -650f);
+            AddLevelButton(canvasGo.transform, controller, 0, "1. Riconoscimento delle forme", -520f);
+            AddLevelButton(canvasGo.transform, controller, 1, "2. Labirinto", -620f);
+            AddLevelButton(canvasGo.transform, controller, 2, "3. Segmento", -720f);
 
             // Bottone secondario: ripete l'annuncio vocale delle opzioni.
             var repeatBtn = AddButton(canvasGo.transform, "RepeatButton", "Ripeti annuncio vocale  (R)", 26,
-                -755f, new Vector2(520f, 64f), UnibsBlueLight);
+                -830f, new Vector2(520f, 64f), UnibsBlueLight);
             UnityEventTools.AddVoidPersistentListener(repeatBtn.onClick, controller.AnnounceOptions);
 
             // Suggerimento per l'operatore su cosa puo' dire il partecipante.
             AddText(canvasGo.transform, "VoiceHint",
-                "Il partecipante può dire:  «uno», «due» oppure «ripeti»", 24,
-                FontStyle.Italic, new Color(1f, 1f, 1f, 0.7f), -840f, new Vector2(1400f, 40f));
+                "Il partecipante può dire:  «uno», «due», «tre» oppure «ripeti»", 24,
+                FontStyle.Italic, new Color(1f, 1f, 1f, 0.7f), -905f, new Vector2(1400f, 40f));
 
             // Crediti in fondo alla pagina.
             var credits = NewRect("Credits", canvasGo.transform);
@@ -244,12 +268,16 @@ namespace HapticResearch.EditorTools
 
         private static void UpdateBuildSceneList()
         {
-            EditorBuildSettings.scenes = new[]
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
             {
                 new EditorBuildSettingsScene(MenuScenePath, true),
                 new EditorBuildSettingsScene(Level1ScenePath, true),
                 new EditorBuildSettingsScene(LabyrinthScenePath, true),
             };
+            // Il livello 3 entra in lista solo se la sua scena esiste gia' (la crea Level3SetupTool).
+            if (System.IO.File.Exists(Level3ScenePath))
+                scenes.Add(new EditorBuildSettingsScene(Level3ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
     }
 }

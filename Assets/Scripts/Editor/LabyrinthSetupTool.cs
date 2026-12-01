@@ -32,7 +32,7 @@ namespace HapticResearch.EditorTools
     public static class LabyrinthSetupTool
     {
         private const string ScenePath = "Assets/Scenes/Labyrinth.unity";
-        private const string Level1Path = "Assets/Scenes/Level1_ShapeRecognition.unity";
+        internal const string Level1Path = "Assets/Scenes/Level1_ShapeRecognition.unity";
         private const string LeftHandPrefab = "Packages/com.weart.sdk/Runtime/Prefabs/WEARTLeftHand.prefab";
         private const string RightHandPrefab = "Packages/com.weart.sdk/Runtime/Prefabs/WEARTRightHand.prefab";
 
@@ -123,7 +123,7 @@ namespace HapticResearch.EditorTools
 
         // --- Mani: prefab WEART sotto HandManager + componenti nostri copiati da Level 1 ----
 
-        private static bool EnsureHands(Scene scene, Scene level1, ref bool ok)
+        internal static bool EnsureHands(Scene scene, Scene level1, ref bool ok)
         {
             if (FindInScene<HandInputManager>(scene) != null) return false;
 
@@ -282,7 +282,7 @@ namespace HapticResearch.EditorTools
 
         // --- Singoli componenti copiati da Level 1 ------------------------------------------
 
-        private static bool EnsureCopied<T>(Scene scene, Scene level1, string goName) where T : Component
+        internal static bool EnsureCopied<T>(Scene scene, Scene level1, string goName) where T : Component
         {
             if (FindInScene<T>(scene) != null) return false;
             var src = FindInScene<T>(level1);
@@ -300,7 +300,7 @@ namespace HapticResearch.EditorTools
             return true;
         }
 
-        private static bool EnsureBranding(Scene scene, Scene level1)
+        internal static bool EnsureBranding(Scene scene, Scene level1)
         {
             if (!EnsureCopied<UnibsBranding>(scene, level1, "UnibsBranding")) return false;
             var b = FindInScene<UnibsBranding>(scene);
@@ -354,14 +354,14 @@ namespace HapticResearch.EditorTools
             return true;
         }
 
-        private static bool EnsureSessionLogger(Scene scene)
+        internal static bool EnsureSessionLogger(Scene scene)
         {
             if (FindInScene<SessionLogger>(scene) != null) return false;
             NewInScene("SessionLogger", scene).AddComponent<SessionLogger>(); // participantId da Inspector prima della sessione
             return true;
         }
 
-        private static bool EnsureGraspDebugPanel(Scene scene)
+        internal static bool EnsureGraspDebugPanel(Scene scene)
         {
             if (FindInScene<GraspDebugPanel>(scene) != null) return false;
             NewInScene("GraspDebugPanel", scene).AddComponent<GraspDebugPanel>();
@@ -440,7 +440,7 @@ namespace HapticResearch.EditorTools
             return created;
         }
 
-        private static void DisableTrackerDebugger(Scene scene)
+        internal static void DisableTrackerDebugger(Scene scene)
         {
             foreach (var td in FindAllInScene<TrackerDebugger>(scene))
             {
@@ -514,7 +514,7 @@ namespace HapticResearch.EditorTools
 
         // --- Util scena --------------------------------------------------------------------
 
-        private static GameObject NewInScene(string name, Scene scene)
+        internal static GameObject NewInScene(string name, Scene scene)
         {
             var go = new GameObject(name);
             SceneManager.MoveGameObjectToScene(go, scene);
@@ -522,14 +522,14 @@ namespace HapticResearch.EditorTools
             return go;
         }
 
-        private static GameObject FindRoot(Scene scene, string name)
+        internal static GameObject FindRoot(Scene scene, string name)
         {
             foreach (var r in scene.GetRootGameObjects())
                 if (r.name == name) return r;
             return null;
         }
 
-        private static T FindInScene<T>(Scene scene) where T : Component
+        internal static T FindInScene<T>(Scene scene) where T : Component
         {
             foreach (var r in scene.GetRootGameObjects())
             {
@@ -539,7 +539,7 @@ namespace HapticResearch.EditorTools
             return null;
         }
 
-        private static List<T> FindAllInScene<T>(Scene scene) where T : Component
+        internal static List<T> FindAllInScene<T>(Scene scene) where T : Component
         {
             var list = new List<T>();
             foreach (var r in scene.GetRootGameObjects())
