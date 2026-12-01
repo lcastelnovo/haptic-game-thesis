@@ -139,10 +139,12 @@ namespace HapticResearch.EditorTools
             }
 
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            if (fresh)
+            // I solidi di esempio si tolgono finche' il segmento non e' stato costruito (non solo alla
+            // prima copia): se una prima esecuzione e' fallita a meta', la scena resta sporca su disco.
+            if (fresh || LabyrinthSetupTool.FindInScene<SegmentManager>(scene) == null)
             {
                 int removed = RemoveTemplateSolids(scene);
-                Debug.Log($"[Level3Setup] Scena creata da {TemplatePath}: tolti {removed} solidi di esempio.");
+                if (removed > 0) Debug.Log($"[Level3Setup] Tolti {removed} solidi di esempio del template.");
             }
             return true;
         }

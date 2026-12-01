@@ -23,7 +23,7 @@
   "menu_back": "Torno al menu principale.",
   "level2_follow": "Segui il corridoio con il dito fino all'uscita, tenendo il dito tra i muri. Se tocchi un muro senti un colpetto.",
   "menu_start_level3": "Starting the segment level.",
-  "level3_welcome": "Level three: the segment. When you are ready, press Enter, or say: start, to begin. Press R to hear this message again.",
+  "level3_welcome": "Level three: the segment. When you are ready, press Enter to begin. Press R to hear this message again.",
   "level3_intro": "On the table there is a straight strip with two fixed ends, one on your left and one on your right. A round button divides the strip into two parts. Slide your index finger along the strip. You hear a tick every few centimeters, lower on the left part and higher on the right part, so you can count the ticks to compare the two parts. The button can be grabbed and slid along the strip. To give an answer, keep still for three seconds, and you will hear a rising tone. Are you ready? Let's begin.",
   "level3_task_compare": "Which part of the strip is longer, the left or the right? Explore both parts, then keep your finger still on the longer one for three seconds.",
   "level3_task_midpoint": "Slide the button to the middle of the strip, so that the two parts have the same length. Then hold it still for three seconds.",

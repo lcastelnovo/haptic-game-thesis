@@ -129,7 +129,8 @@ namespace HapticResearch.Levels
         private float levelStartTime = -1f;
         private float levelEndTime = -1f;
         private float stripContactSeconds;
-        private float exploreMeters; // metri percorsi dal dito sulla striscia nel round (prerequisito del confronto)
+        private bool visitedLeft;   // confronto: il dito deve aver toccato ENTRAMBE le parti prima di poter rispondere
+        private bool visitedRight;
 
         // trascinamento di P
         private bool dragging;
@@ -156,7 +157,6 @@ namespace HapticResearch.Levels
             public bool onStrip;
             public Zone zone;
             public int tickIndex;
-            public float lastAlong;
             public int stamp;
         }
         private readonly List<Probe> probes = new List<Probe>();
@@ -167,6 +167,7 @@ namespace HapticResearch.Levels
         private bool probesCollected;
         private int frameStamp;
 
+        private string configError; // scena non cablata: lo vede l'HUD, lo sente l'operatore
         private WeArtGraspBridge graspBridge;
         private HandInputManager handInput; // quale mano demo e' attiva (solo quella conta in demo)
         private AudioSource sfxSource;
@@ -191,7 +192,7 @@ namespace HapticResearch.Levels
                         return $"round {Mathf.Clamp(roundIndex + 1, 1, roundOrder.Count)}/{roundOrder.Count} ({round?.Id}): " +
                                $"sx {F(axis.Length * t * 100f, "0.0")} cm, dx {F(axis.Length * (1f - t) * 100f, "0.0")} cm, tentativi {attempts}";
                     case State.LevelComplete: return $"completato, tentativi {totalAttempts}";
-                    default: return "in attesa di avvio";
+                    default: return configError ?? "in attesa di avvio";
                 }
             }
         }
@@ -210,11 +211,7 @@ namespace HapticResearch.Levels
 
         void Awake()
         {
-            if (NarrationManager.Instance == null)
-            {
-                var found = FindObjectsByType<NarrationManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                if (found.Length == 0) gameObject.AddComponent<NarrationManager>();
-            }
+            NarrationManager.EnsureInScene(gameObject); // vedi il commento dell'helper: Instance puo' essere quello del menu
             if (sessionLogger == null) sessionLogger = SessionLogger.Instance;
             if (profile == null) profile = ScriptableObject.CreateInstance<SegmentFeedbackProfile>();
 
@@ -244,7 +241,8 @@ namespace HapticResearch.Levels
 
         void Start()
         {
-            RefreshAxis();
+            configError = Validate();
+            if (configError != null) Debug.LogWarning($"[Segment] {configError}");
             t = SegmentMath.ClampT(0.5f, axis.Length, pointMargin);
             ApplyLayout();
             if (autoStart) StartLevel();
@@ -256,7 +254,8 @@ namespace HapticResearch.Levels
 
             if (state == State.Idle || state == State.LevelComplete)
             {
-                if (Input.GetKeyDown(startKey)) StartLevel();
+                if (Input.GetKeyDown(startKey) || Input.GetKeyDown(KeyCode.KeypadEnter)) StartLevel();
+                else if (state == State.LevelComplete && Input.GetKeyDown(repeatKey)) RepeatAnnouncement();
                 return;
             }
 
@@ -272,11 +271,27 @@ namespace HapticResearch.Levels
 
         // --- Ciclo del livello ------------------------------------------------------
 
+        // Scena cablata? Ritorna il motivo se manca qualcosa (null = tutto a posto).
+        private string Validate()
+        {
+            RefreshAxis();
+            if (pointA == null || pointB == null) return "NON CONFIGURATO: mancano gli estremi A/B, lancia Level3SetupTool";
+            if (point == null) return "NON CONFIGURATO: manca il punto P, lancia Level3SetupTool";
+            if (leftPart == null || rightPart == null) return "NON CONFIGURATO: mancano le parti della striscia, lancia Level3SetupTool";
+            if (rounds.Count == 0) return "NON CONFIGURATO: nessun round in lista";
+            if (!axis.IsValid) return "NON CONFIGURATO: A e B coincidono";
+            return null;
+        }
+
         public override void StartLevel()
         {
-            if (pointA == null || pointB == null || point == null || rounds.Count == 0)
+            configError = Validate();
+            if (configError != null)
             {
-                Debug.LogWarning("[Segment] Mancano gli estremi, il punto o i round: lancia il Level3SetupTool.");
+                // Mai in silenzio: l'HUD mostra il motivo e si sente un segnale di errore.
+                Debug.LogWarning($"[Segment] {configError}");
+                VoiceSubtitles.ReportSaid($"[{configError}]", 3f);
+                PlaySfx(wrongClip);
                 return;
             }
 
@@ -311,7 +326,7 @@ namespace HapticResearch.Levels
             }
         }
 
-        private void NextRound()
+        private void NextRound(bool queueAnnounce = true)
         {
             roundIndex++;
             if (roundIndex >= roundOrder.Count)
@@ -325,7 +340,7 @@ namespace HapticResearch.Levels
             attempts = 0;
             roundStartTime = Time.time;
             stripContactSeconds = 0f;
-            exploreMeters = 0f;
+            visitedLeft = visitedRight = false;
 
             if (graspBridge != null) graspBridge.Clear();
             point.ForceRelease();
@@ -338,7 +353,7 @@ namespace HapticResearch.Levels
             armRefT = t;
             armed = false;
 
-            Voice(round.AnnounceKey, true); // dopo istruzioni o feedback "giusto"
+            Voice(round.AnnounceKey, queueAnnounce); // in coda dopo istruzioni o "giusto"; con K (salto) subito, senza accumulare
             Log("round_start", $"{{\"round\":{roundIndex + 1},\"id\":\"{round.Id}\",\"kind\":\"{round.RoundKind}\"," +
                                $"\"startT\":{F(t, "0.000")},\"targetT\":{F(round.TargetT, "0.000")}}}");
         }
@@ -356,7 +371,7 @@ namespace HapticResearch.Levels
         {
             if (state != State.Running || round == null) return;
             Log("round_skipped", $"{{\"round\":{roundIndex + 1},\"id\":\"{round.Id}\",\"attempts\":{attempts}}}");
-            NextRound();
+            NextRound(false);
         }
 
         private void LevelComplete()
@@ -367,8 +382,7 @@ namespace HapticResearch.Levels
             EndDrag(false);
             ResetAnswerState();
             point.SetCanBeHeld(false);
-            PlaySfx(levelCompleteClip);
-            Voice("level3_complete", true); // dopo l'ultimo "giusto" accodato
+            Voice("level3_complete", true, levelCompleteClip); // dopo l'ultimo "giusto" accodato
             Log("level_complete", $"{{\"rounds\":{roundOrder.Count},\"attempts\":{totalAttempts},\"timeSec\":{F(ElapsedSeconds)}}}");
         }
 
@@ -527,13 +541,25 @@ namespace HapticResearch.Levels
         {
             probes.Clear();
             handInput = FindFirstObjectByType<HandInputManager>(FindObjectsInactive.Include);
+
+            // Una mano puo' avere PIU' oggetti aptici Index (quello del prefab e i trigger che
+            // HapticFingerSetup crea su ogni segmento del dito): contarli tutti farebbe suonare
+            // le tacche piu' volte. Se ne tiene UNO per (demo, lato): il piu' lontano dalla radice
+            // della mano, cioe' la punta.
+            var best = new Dictionary<(bool demo, bool left), (Transform tip, float dist)>();
             foreach (var h in FindObjectsByType<WeArtHapticObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if ((h.ActuationPoints & ActuationPointFlags.Index) == 0) continue;
-                bool demo = h.GetComponentInParent<HandPhysicsController>(true) != null;
+                var hand = h.GetComponentInParent<HandPhysicsController>(true);
+                bool demo = hand != null;
                 bool left = (h.HandSides & HandSideFlags.Left) != 0;
-                probes.Add(new Probe { tip = h.transform, demo = demo, left = left });
+                Vector3 rootPos = demo ? hand.transform.position : h.transform.root.position;
+                float d = (h.transform.position - rootPos).sqrMagnitude;
+                var key = (demo, left);
+                if (!best.TryGetValue(key, out var cur) || d > cur.dist) best[key] = (h.transform, d);
             }
+            foreach (var kv in best)
+                probes.Add(new Probe { tip = kv.Value.tip, demo = kv.Key.demo, left = kv.Key.left });
         }
 
         private void UpdateTips()
@@ -590,8 +616,6 @@ namespace HapticResearch.Levels
                 }
                 else if (on)
                 {
-                    // Un salto di tracking non deve valere come esplorazione: tetto per fotogramma.
-                    exploreMeters += Mathf.Min(Mathf.Abs(along - st.lastAlong), 0.05f);
                     if (zone != st.zone && IsSpecial(zone))
                     {
                         PlayZone(zone);
@@ -607,9 +631,11 @@ namespace HapticResearch.Levels
                     }
                 }
 
+                if (zone == Zone.Left) visitedLeft = true;
+                else if (zone == Zone.Right) visitedRight = true;
+
                 st.onStrip = on;
                 st.zone = zone;
-                st.lastAlong = along;
                 anyOn |= on;
             }
 
@@ -697,9 +723,10 @@ namespace HapticResearch.Levels
         // CompareLengths: un dito fermo sulla parte sinistra o destra per holdSeconds.
         private void UpdateFingerDwell()
         {
-            // Prima di poter rispondere il dito deve aver percorso la striscia: un dito appoggiato
-            // per caso (o una mano a riposo sul segmento) non puo' far maturare la risposta.
-            if (exploreMeters < Prof.minExploreMeters)
+            // Prima di poter rispondere il dito deve aver toccato entrambe le parti: un dito appoggiato
+            // per caso (o una mano a riposo sul segmento) non puo' far maturare la risposta, e il
+            // tremolio del tracker non basta a "esplorare".
+            if (!(visitedLeft && visitedRight))
             {
                 ResetHold();
                 return;
@@ -765,18 +792,18 @@ namespace HapticResearch.Levels
             if (correct)
             {
                 Log("answer_correct", json);
-                PlaySfx(correctClip);
-                Voice("level3_correct", true);
+                Voice("level3_correct", true, correctClip);
                 NextRound();
             }
             else
             {
                 Log("answer_wrong", json);
-                PlaySfx(wrongClip);
-                Voice("level3_try_again", false);
-                // Stesso compito: P deve spostarsi di nuovo prima che un altro hold conti.
+                Voice("level3_try_again", false, wrongClip);
+                // Stesso compito: P deve spostarsi di nuovo prima che un altro hold conti; nel confronto
+                // il dito deve riesplorare le due parti (altrimenti un dito fermo ripete l'errore ogni pochi secondi).
                 armed = false;
                 armRefT = t;
+                visitedLeft = visitedRight = false;
             }
         }
 
@@ -823,8 +850,10 @@ namespace HapticResearch.Levels
             if (clip != null && sfxSource != null) sfxSource.PlayOneShot(clip, volume * Prof.feedbackVolume);
         }
 
-        // Battuta pre-generata (Resources/Voice); se manca, solo il testo nei sottotitoli.
-        private void Voice(string key, bool queue)
+        // Battuta pre-generata (Resources/Voice). Il clip di riserva suona SOLO se la traccia manca
+        // (come in Level 1): altrimenti si sovrapporrebbe alla voce, e se e' parlato in italiano
+        // mischierebbe le lingue.
+        private void Voice(string key, bool queue, AudioClip fallback = null)
         {
             var nm = NarrationManager.Instance;
             if (nm != null && nm.Has(key))
@@ -833,8 +862,9 @@ namespace HapticResearch.Levels
                 else nm.Speak(key);
                 return;
             }
-            VoiceSubtitles.ReportSaid(VoiceLines.TextOf(key) ?? $"[{key}]", 2f);
-            Debug.LogWarning($"[Segment] Traccia vocale '{key}' mancante: genera le voci con Tools/generate_voice_macos.py.");
+            VoiceSubtitles.ReportSaid(VoiceLines.TextOf(key) ?? $"[{key}]", fallback != null ? fallback.length : 2f);
+            if (fallback != null) PlaySfx(fallback);
+            else Debug.LogWarning($"[Segment] Traccia vocale '{key}' mancante: genera le voci con Tools/generate_voice_macos.py.");
         }
 
         // Numeri nei JSON di log sempre col punto decimale (Windows in italiano userebbe la virgola).

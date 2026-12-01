@@ -167,11 +167,7 @@ namespace HapticResearch.Levels
             // Come per il bridge: usa quella in scena se presente, altrimenti la crea, cosi' il
             // livello parla senza setup manuale. Se le tracce non ci sono ancora, i metodi Voice()
             // ricadono sui clip assegnati da Inspector (comportamento storico, nessuna regressione).
-            if (NarrationManager.Instance == null)
-            {
-                var foundNarr = FindObjectsByType<NarrationManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                if (foundNarr.Length == 0) gameObject.AddComponent<NarrationManager>();
-            }
+            NarrationManager.EnsureInScene(gameObject); // vedi il commento dell'helper: Instance puo' essere quello del menu
 
             if (sessionLogger == null) sessionLogger = SessionLogger.Instance;
 

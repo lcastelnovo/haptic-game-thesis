@@ -152,11 +152,7 @@ namespace HapticResearch.Levels
 
         void Awake()
         {
-            if (NarrationManager.Instance == null)
-            {
-                var found = FindObjectsByType<NarrationManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                if (found.Length == 0) gameObject.AddComponent<NarrationManager>();
-            }
+            NarrationManager.EnsureInScene(gameObject); // vedi il commento dell'helper: Instance puo' essere quello del menu
             if (sessionLogger == null) sessionLogger = SessionLogger.Instance;
 
             sfxSource = gameObject.AddComponent<AudioSource>();

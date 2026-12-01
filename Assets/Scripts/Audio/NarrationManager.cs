@@ -22,6 +22,19 @@ namespace HapticResearch.Audio
     {
         public static NarrationManager Instance { get; private set; }
 
+        // Garantisce un narratore NELLA SCENA di 'host'. Al cambio scena l'Awake del livello nuovo
+        // gira PRIMA dell'OnDestroy del menu: "se Instance e' null creane uno" non basta, perche'
+        // Instance e' ancora quello del menu, che sparisce subito dopo e lascia il livello muto
+        // (a scena avviata da sola funzionava: per questo la voce mancava "a volte").
+        public static void EnsureInScene(GameObject host)
+        {
+            if (host == null) return;
+            if (Instance != null && Instance.gameObject.scene == host.scene) return;
+            foreach (var nm in FindObjectsByType<NarrationManager>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (nm.gameObject.scene == host.scene) return; // ce n'e' gia' uno qui: prende il posto con il suo Awake
+            host.AddComponent<NarrationManager>();
+        }
+
         [Tooltip("Volume della voce.")]
         [SerializeField, Range(0f, 1f)] private float volume = 1f;
 

@@ -45,9 +45,6 @@ namespace HapticResearch.Levels
         [Tooltip("Dopo l'avvio o una risposta sbagliata, P deve spostarsi di almeno tot (m) prima che un nuovo hold conti.")]
         public float rearmDistance = 0.02f;
 
-        [Tooltip("Confronto delle lunghezze: prima di poter rispondere il dito deve aver percorso almeno tot (m) sulla striscia.")]
-        public float minExploreMeters = 0.25f;
-
         [Header("Volumi generali")]
         [Range(0f, 1f)] public float feedbackVolume = 1f;
     }
