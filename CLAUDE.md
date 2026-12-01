@@ -36,6 +36,12 @@ Niente CI, niente Makefile. Aprire da Unity Hub.
 - Runtime VR richiede SteamVR avviato (per OpenVR) oppure Quest Link / OpenXR runtime
 - `com.unity.test-framework` v1.6.0: primi test EditMode in `Assets/Tests/EditMode`
   (matematica del segmento, assembly `HapticResearch.Geometry`). Window → General → Test Runner
+- Prova automatica del Level 3 in Play Mode (menu → livelli → partita completa in demo, senza
+  guanti ne' persone), da riga di comando; l'esito sta nelle righe `[SMOKE]` del log, exit code 0 = ok:
+  `Unity -batchmode -nographics -projectPath . -executeMethod HapticResearch.EditorTools.Level3SmokeTool.Run -level3Smoke -logFile smoke.log`
+  (codice in `Assets/Scripts/Debug/Level3SmokeTest.cs`, attivo solo nell'Editor). Il batchmode
+  richiede licenza Unity valida (login da Unity Hub) e il pacchetto WEART raggiungibile dal
+  percorso del manifest
 
 ## Setup SteamVR senza HMD (prima volta su una macchina nuova)
 
