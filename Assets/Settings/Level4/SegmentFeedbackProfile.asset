@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d532511b62bb480ab00df761d13c369e, type: 3}
+  m_Name: SegmentFeedbackProfile
+  m_EditorClassIdentifier: Assembly-CSharp::HapticResearch.Levels.SegmentFeedbackProfile
+  tickSpacing: 0.05
+  leftTickPitch: 0.85
+  rightTickPitch: 1.35
+  tickVolume: 0.7
+  contactVolume: 0.6
+  zoneVolume: 0.9
+  leaveCue: 1
+  midpointCue: 0
+  holdSeconds: 3
+  stillTolerance: 0.006
+  rearmDistance: 0.02
+  feedbackVolume: 1
