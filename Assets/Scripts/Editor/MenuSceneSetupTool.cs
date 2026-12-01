@@ -11,7 +11,7 @@ using HapticResearch.Menu;
 namespace HapticResearch.EditorTools
 {
     // Genera la scena del MENU PRINCIPALE (Assets/Scenes/MainMenu.unity) e sistema la
-    // Scene List della build nell'ordine: MainMenu -> Level1 -> Labyrinth -> Level3 -> Level3_Memory.
+    // Scene List della build nell'ordine: MainMenu -> Level1 -> Labyrinth -> Level3 -> Level3_Memory -> Level4_Segment.
     // Il Level 3 ufficiale e' Level3_Memory; Level3_Breakfast (colazione) resta nella lista
     // ma e' scollegata dal menu (vedi ConfigureLevels), quindi in gioco non si raggiunge.
     //
@@ -30,6 +30,7 @@ namespace HapticResearch.EditorTools
         private const string LabyrinthScenePath = "Assets/Scenes/Labyrinth.unity";
         private const string Level3ScenePath = "Assets/Scenes/Level3_Breakfast.unity";
         private const string Level3MemoryScenePath = "Assets/Scenes/Level3_Memory.unity";
+        private const string Level4ScenePath = "Assets/Scenes/Level4_Segment.unity";
 
         public static void ConfigureHeadless() => Configure();
 
@@ -62,7 +63,7 @@ namespace HapticResearch.EditorTools
             EditorSceneManager.SaveScene(scene, MenuScenePath);
             AssetDatabase.SaveAssets();
             UpdateBuildSceneList();
-            Debug.Log("[MenuSetup] Fatto: scena menu (UI + voce) pronta, opzioni = Level1, Labyrinth, Level3_Memory " +
+            Debug.Log("[MenuSetup] Fatto: scena menu (UI + voce) pronta, opzioni = Level1, Labyrinth, Level3_Memory, Level4_Segment " +
                       "(la colazione resta nella Scene List ma scollegata dal menu).");
         }
 
@@ -82,7 +83,7 @@ namespace HapticResearch.EditorTools
             // Config livelli via SerializedObject (= compilare l'Inspector a mano).
             var so = new SerializedObject(controller);
             var levels = so.FindProperty("levels");
-            levels.arraySize = 3;
+            levels.arraySize = 4;
 
             SetLevel(levels.GetArrayElementAtIndex(0), "level1", "Level1_ShapeRecognition", KeyCode.Alpha1,
                 new[] { "uno", "livello uno", "forme", "riconoscimento forme", "riconoscimento delle forme" });
@@ -95,13 +96,19 @@ namespace HapticResearch.EditorTools
             SetLevel(levels.GetArrayElementAtIndex(2), "level3_memory", "Level3_Memory", KeyCode.Alpha3,
                 new[] { "tre", "livello tre", "memory", "memory tattile" });
 
+            // Level 4: il SEGMENTO (geometria dinamica, progetto IN-TOUCH). Id 'level4' = chiave della
+            // battuta di conferma 'menu_start_level4'.
+            SetLevel(levels.GetArrayElementAtIndex(3), "level4", "Level4_Segment", KeyCode.Alpha4,
+                new[] { "quattro", "livello quattro", "segmento" });
+
             // La COLAZIONE e' scollegata dal menu, non cancellata: scena, script, tool e
             // asset restano interi, e resta nella Scene List (si apre e si prova in
             // editor). Per rimetterla fra le opzioni: alza arraySize, scommenta la riga
-            // qui sotto scegliendo un tasto libero, aggiungi il suo bottone in BuildUi e
-            // rigenera 'menu_main' (il testo della battuta elenca le opzioni).
-            // SetLevel(levels.GetArrayElementAtIndex(3), "level3", "Level3_Breakfast", KeyCode.Alpha4,
-            //     new[] { "quattro", "livello quattro", "colazione" });
+            // qui sotto (il tasto 4 e' preso dal segmento: usa un tasto libero), aggiungi il
+            // suo bottone in BuildUi e rigenera 'menu_main' (il testo della battuta elenca
+            // le opzioni).
+            // SetLevel(levels.GetArrayElementAtIndex(4), "level3", "Level3_Breakfast", KeyCode.Alpha5,
+            //     new[] { "cinque", "livello cinque", "colazione" });
 
             so.ApplyModifiedProperties();
         }
@@ -155,21 +162,22 @@ namespace HapticResearch.EditorTools
                 new Color(1f, 1f, 1f, 0.85f), -420f, new Vector2(1400f, 50f));
 
             // Bottoni livello: stessa azione di voce e tasti (SelectLevelByIndex).
-            // Tre bottoni (88 px, passo 100): l'indice deve combaciare con la posizione
+            // Quattro bottoni (88 px, passo 92): l'indice deve combaciare con la posizione
             // nella lista di ConfigureLevels, non col numero stampato sull'etichetta.
-            AddLevelButton(canvasGo.transform, controller, 0, "1. Riconoscimento delle forme", -500f);
-            AddLevelButton(canvasGo.transform, controller, 1, "2. Labirinto", -600f);
-            AddLevelButton(canvasGo.transform, controller, 2, "3. Memory tattile", -700f);
+            AddLevelButton(canvasGo.transform, controller, 0, "1. Riconoscimento delle forme", -470f);
+            AddLevelButton(canvasGo.transform, controller, 1, "2. Labirinto", -562f);
+            AddLevelButton(canvasGo.transform, controller, 2, "3. Memory tattile", -654f);
+            AddLevelButton(canvasGo.transform, controller, 3, "4. Segmento", -746f);
 
             // Bottone secondario: ripete l'annuncio vocale delle opzioni.
             var repeatBtn = AddButton(canvasGo.transform, "RepeatButton", "Ripeti annuncio vocale  (R)", 26,
-                -800f, new Vector2(520f, 64f), UnibsBlueLight);
+                -846f, new Vector2(520f, 64f), UnibsBlueLight);
             UnityEventTools.AddVoidPersistentListener(repeatBtn.onClick, controller.AnnounceOptions);
 
             // Suggerimento per l'operatore su cosa puo' dire il partecipante.
             AddText(canvasGo.transform, "VoiceHint",
-                "Il partecipante può dire:  «uno», «due», «tre» oppure «ripeti»", 24,
-                FontStyle.Italic, new Color(1f, 1f, 1f, 0.7f), -880f, new Vector2(1400f, 40f));
+                "Il partecipante può dire:  «uno», «due», «tre», «quattro» oppure «ripeti»", 24,
+                FontStyle.Italic, new Color(1f, 1f, 1f, 0.7f), -912f, new Vector2(1400f, 40f));
 
             // Crediti in fondo alla pagina.
             var credits = NewRect("Credits", canvasGo.transform);
@@ -273,7 +281,7 @@ namespace HapticResearch.EditorTools
 
         private static void UpdateBuildSceneList()
         {
-            EditorBuildSettings.scenes = new[]
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
             {
                 new EditorBuildSettingsScene(MenuScenePath, true),
                 new EditorBuildSettingsScene(Level1ScenePath, true),
@@ -281,6 +289,10 @@ namespace HapticResearch.EditorTools
                 new EditorBuildSettingsScene(Level3ScenePath, true),
                 new EditorBuildSettingsScene(Level3MemoryScenePath, true),
             };
+            // Il livello 4 entra in lista solo se la sua scena esiste gia' (la crea Level4SetupTool).
+            if (System.IO.File.Exists(Level4ScenePath))
+                scenes.Add(new EditorBuildSettingsScene(Level4ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
     }
 }
