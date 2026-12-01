@@ -25,15 +25,17 @@ Niente CI, niente Makefile. Aprire da Unity Hub.
 - Scene template: `Assets/Scenes/SampleScene.unity`, `Assets/Scenes/ViveTrackerScene.unity`
   (la `old.unity` è vecchia, da non toccare salvo recupero asset)
 - Scene di gioco (Scene List, in ordine): `MainMenu.unity` → `Level1_ShapeRecognition.unity`
-  → `Labyrinth.unity` (Level 2). Ognuna si cabla con il suo tool editor (menu
-  `HapticResearch/...`, anche headless con `-executeMethod`): `MenuSceneSetupTool`,
-  `Level1SetupTool`, `LabyrinthSetupTool`. `SceneDumpTool` scrive un dump testuale di
+  → `Labyrinth.unity` (Level 2) → `Level3_Segment.unity` (Level 3). Ognuna si cabla con il suo
+  tool editor (menu `HapticResearch/...`, anche headless con `-executeMethod`):
+  `MenuSceneSetupTool`, `Level1SetupTool`, `LabyrinthSetupTool`, `Level3SetupTool` (crea anche
+  la scena, copiandola da `ViveTrackerScene`). `SceneDumpTool` scrive un dump testuale di
   una scena (gerarchia, componenti, campi) per confrontarle senza aprire l'editor
 - Build: File → Build Settings → PC Standalone
 - Runtime aptico richiede WEART Middleware avviato + TouchDIVER Pro connesso. Senza
   middleware il gioco gira ma forza/temperatura/texture non escono
 - Runtime VR richiede SteamVR avviato (per OpenVR) oppure Quest Link / OpenXR runtime
-- `com.unity.test-framework` v1.6.0 è installato ma non ci sono ancora test
+- `com.unity.test-framework` v1.6.0: primi test EditMode in `Assets/Tests/EditMode`
+  (matematica del segmento, assembly `HapticResearch.Geometry`). Window → General → Test Runner
 
 ## Setup SteamVR senza HMD (prima volta su una macchina nuova)
 
@@ -171,6 +173,19 @@ Apprendimento braille a 3 livelli:
   demo OFF → mani `WEART/Hands` mosse dai tracker. Il labirinto di Luca (34 cubi +
   pad termici Caldino/Freddo) non ha un unico corridoio obbligato: le tappe sono
   provvisorie nel corridoio in basso e si spostano dall'Inspector
+- `SegmentManager` - Level 3 (segmento, geometria dinamica per IN-TOUCH): striscia piatta con
+  due estremi fissi A/B e un punto mobile P che la divide in due parti. Ogni parte ha la sua
+  texture; una tacca sonora ogni `tickSpacing` (grave a sinistra di P, acuta a destra, contandole
+  si confrontano le lunghezze); estremi e P hanno ciascuno il proprio suono. P si afferra con i
+  percorsi di sempre (click del mouse, tasto G della demo, guanti) ma viene mosso dal manager
+  PROIETTANDO la mano sull'asse A-B (`SegmentPoint` e' una IGrabbable vuota; per demo e guanti
+  porta anche una `RecognizableShape`, l'unico tipo che quei percorsi sanno cercare). Compiti a
+  round (`SegmentRound`: confronto delle parti, punto medio, rapporto 1:2); si risponde TENENDO
+  FERMO `holdSeconds` (P, o il dito sulla parte piu' lunga), con tono che sale. In demo conta solo
+  la mano attiva. Parametri sonori per partecipante in `SegmentFeedbackProfile` (ScriptableObject
+  in `Assets/Settings/Level3/`). Texture/rigidezze del tatto sono un punto di partenza da tarare
+  sul TouchDIVER (costanti in `Level3SetupTool`). Tasto **K**: l'operatore salta il round.
+  Battute `level3_*` in INGLESE (vedi sotto)
 - `LevelFlowController` gestisce la fine del livello: suggerimento parlato, "avanti"/N (o
   "menu"/N nel labirinto) → scena successiva; Invio = nuovo partecipante
 - `MainMenuManager`: benvenuto parlato in-level a livello fermo, R lo ripete
@@ -192,9 +207,14 @@ Apprendimento braille a 3 livelli:
   sia gli script `Tools/generate_voice*.py` (per generare gli mp3) sia i sottotitoli.
   Per aggiungere una battuta: nuova chiave nel JSON, poi
   `python3 Tools/generate_voice_macos.py --only <chiave>` (voce macOS Alice) o
-  `generate_voice.py` (ElevenLabs). Chiavi Level 2: `level2_*`, `menu_back`
+  `generate_voice.py` (ElevenLabs). Chiavi Level 2: `level2_*`, `menu_back`. Chiavi Level 3:
+  `level3_*` e `menu_start_level3`, in inglese: lo script macOS le legge con `--voice-en`
+  (default Samantha). `generate_voice.py` non fa questa distinzione: va guardato prima di usarlo
+  sul Level 3
 - Suoni sintetici del labirinto in `Assets/Audio/Level2/` (generati con ffmpeg:
-  colpetto muro, beep del faro, campanella checkpoint)
+  colpetto muro, beep del faro, campanella checkpoint); del segmento in `Assets/Audio/Level3/`
+  (WAV, `Tools/generate_level3_sounds.sh`). Corretto, sbagliato e completato riusano i suoni di
+  Level 1 e 2: stessi segnali in ogni livello
 - `VoiceSubtitles` (`Assets/Scripts/UI/`): sottotitoli per l'operatore: riga GIOCATORE
   (frase riconosciuta dal microfono, confidenza, esito) e riga NARRATORE (testo della
   battuta in corso). Le due etichette si cambiano dall'Inspector. Si auto-installa in ogni scena, toggle **F2**. Posizione per scena
@@ -272,7 +292,8 @@ da container, niente collider/rigidbody sul parent.
 | F2 | Mostra / nasconde sottotitoli voce (giocatore / narratore) |
 | F3 | Mostra / nasconde HUD operatore |
 | Invio / R | Avvia (o riavvia) livello / ripeti annuncio |
-| N | Livello successivo (Level 1) o torna al menu (Level 2), solo a livello completato |
+| N | Livello successivo (Level 1) o torna al menu (Level 2 e 3), solo a livello completato |
+| K | Salta il round corrente (Level 3, operatore) |
 | M | Muta / riattiva il microfono |
 
 In VR la mappatura passa al controller / tracking nativo, la sorgente attiva è gestita
